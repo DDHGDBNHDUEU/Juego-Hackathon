@@ -2,8 +2,8 @@ import pygame
 import random
 import sys
 import os
-
-# --- Configuración general ---
+# Falta fotos de fondo tipo espacio, de la nave y del monoxido 
+# Configuración general 
 ANCHO, ALTO = 800, 600
 FPS = 60
 COLOR_FONDO = (10, 10, 30)
@@ -14,7 +14,7 @@ pygame.mixer.pre_init(44100, -16, 2, 512)
 pygame.init()
 pygame.mixer.init()
 
-# --- Rutas (todo en la misma carpeta) ---
+# Rutas (todo en la misma carpeta)
 RUTA_NAVE = "nave.png"
 RUTA_GAS = "gas.png"
 RUTA_BALA = "bala.png"
@@ -26,7 +26,7 @@ RUTA_EXPLOSION = "explosion.wav"
 RUTA_GAMEOVER = "gameover.wav"
 RUTA_MUSICA = "fondo.mp3"
 
-# --- Funciones para cargar recursos ---
+# Funciones para cargar recursos 
 def cargar_imagen(ruta, tamaño=None):
     try:
         img = pygame.image.load(ruta).convert_alpha()
@@ -47,30 +47,30 @@ def cargar_sonido(ruta):
         print(f"⚠️ No se pudo cargar el sonido: {ruta}")
         return None
 
-# --- Cargar imágenes ---
+# Cargar imágenes
 fondo = cargar_imagen(RUTA_FONDO, (ANCHO, ALTO))
 nave_img = cargar_imagen(RUTA_NAVE, (60, 60))
 bala_img = cargar_imagen(RUTA_BALA, (10, 20))
 gas_img = cargar_imagen(RUTA_GAS, (50, 50))
 exp_img = cargar_imagen(RUTA_EXP, (60, 60))
 
-# --- Cargar sonidos ---
+# Cargar sonidos 
 snd_disparo = cargar_sonido(RUTA_DISPARO)
 snd_explosion = cargar_sonido(RUTA_EXPLOSION)
 snd_gameover = cargar_sonido(RUTA_GAMEOVER)
 
-# --- Música de fondo ---
+# Música de fondo 
 if os.path.exists(RUTA_MUSICA):
     pygame.mixer.music.load(RUTA_MUSICA)
     pygame.mixer.music.play(-1)
     print("🎵 Música de fondo activada")
 
-# --- Pantalla ---
+# Pantalla 
 pantalla = pygame.display.set_mode((ANCHO, ALTO))
 pygame.display.set_caption("🚀 Nave contra el Monóxido de Carbono")
 clock = pygame.time.Clock()
 
-# --- Clases ---
+# Clases 
 class Nave:
     def __init__(self):
         self.x = ANCHO // 2 - 30
@@ -145,18 +145,18 @@ class Explosion:
         self.timer -= 1
         return self.timer > 0
 
-# --- Funciones auxiliares ---
+# Funciones auxiliares 
 def mostrar_texto(texto, tamaño, y, color=(255, 255, 255)):
     fuente = pygame.font.SysFont("arial", tamaño, True)
     render = fuente.render(texto, True, color)
     pantalla.blit(render, (ANCHO//2 - render.get_width()//2, y))
 
-# --- Pantalla de inicio ---
+# Pantalla de inicio 
 def pantalla_inicio():
     esperando = True
     while esperando:
         pantalla.fill(COLOR_FONDO)
-        mostrar_texto("🚀 Nave contra el Monóxido de Carbono 🚀", 40, 180)
+        mostrar_texto(" Nave contra el Monóxido de Carbono ", 40, 180)
         mostrar_texto("Presiona ENTER para comenzar", 28, 300)
         mostrar_texto("← → para moverte, ESPACIO para disparar", 22, 380)
         pygame.display.flip()
@@ -166,7 +166,7 @@ def pantalla_inicio():
             if e.type == pygame.KEYDOWN and e.key == pygame.K_RETURN:
                 esperando = False
 
-# --- Juego principal ---
+#  Juego principal 
 def main():
     nave = Nave()
     balas, gases, explosiones = [], [], []
@@ -245,7 +245,7 @@ def main():
         pantalla.blit(texto, (10, 10))
 
         if game_over:
-            mostrar_texto("💀 GAME OVER 💀", 50, 250, (255, 100, 100))
+            mostrar_texto("GAME OVER", 50, 250, (255, 100, 100))
             mostrar_texto("Presiona ENTER para reiniciar", 28, 320)
 
         pygame.display.flip()
