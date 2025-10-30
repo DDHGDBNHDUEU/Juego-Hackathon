@@ -14,21 +14,17 @@ pygame.mixer.pre_init(44100, -16, 2, 512)
 pygame.init()
 pygame.mixer.init()
 
-# --- Carpetas (ajusta si tienes carpetas separadas) ---
-CARPETA_IMAGENES = "imagenes"
-CARPETA_SONIDOS = "sonidos"
+# --- Rutas (todo en la misma carpeta) ---
+RUTA_NAVE = "nave.png"
+RUTA_GAS = "gas.png"
+RUTA_BALA = "bala.png"
+RUTA_FONDO = "fondo.png"
+RUTA_EXP = "explosion.png"
 
-# --- Rutas de archivos ---
-RUTA_NAVE = os.path.join(CARPETA_IMAGENES, "nave.png")
-RUTA_GAS = os.path.join(CARPETA_IMAGENES, "gas.png")
-RUTA_BALA = os.path.join(CARPETA_IMAGENES, "bala.png")
-RUTA_FONDO = os.path.join(CARPETA_IMAGENES, "fondo.png")
-RUTA_EXP = os.path.join(CARPETA_IMAGENES, "explosion.png")
-
-RUTA_DISPARO = os.path.join(CARPETA_SONIDOS, "disparo.mp3")
-RUTA_EXPLOSION = os.path.join(CARPETA_SONIDOS, "explosion.wav")
-RUTA_GAMEOVER = os.path.join(CARPETA_SONIDOS, "gameover.wav")
-RUTA_MUSICA = os.path.join(CARPETA_SONIDOS, "fondo.mp3")
+RUTA_DISPARO = "disparo.mp3"
+RUTA_EXPLOSION = "explosion.wav"
+RUTA_GAMEOVER = "gameover.wav"
+RUTA_MUSICA = "fondo.mp3"
 
 # --- Funciones para cargar recursos ---
 def cargar_imagen(ruta, tamaño=None):
@@ -36,6 +32,7 @@ def cargar_imagen(ruta, tamaño=None):
         img = pygame.image.load(ruta).convert_alpha()
         if tamaño:
             img = pygame.transform.scale(img, tamaño)
+        print(f"✅ Imagen cargada: {ruta}")
         return img
     except:
         print(f"⚠️ No se pudo cargar la imagen: {ruta}")
@@ -43,7 +40,9 @@ def cargar_imagen(ruta, tamaño=None):
 
 def cargar_sonido(ruta):
     try:
-        return pygame.mixer.Sound(ruta)
+        snd = pygame.mixer.Sound(ruta)
+        print(f"✅ Sonido cargado: {ruta}")
+        return snd
     except:
         print(f"⚠️ No se pudo cargar el sonido: {ruta}")
         return None
@@ -64,6 +63,7 @@ snd_gameover = cargar_sonido(RUTA_GAMEOVER)
 if os.path.exists(RUTA_MUSICA):
     pygame.mixer.music.load(RUTA_MUSICA)
     pygame.mixer.music.play(-1)
+    print("🎵 Música de fondo activada")
 
 # --- Pantalla ---
 pantalla = pygame.display.set_mode((ANCHO, ALTO))
@@ -252,10 +252,6 @@ def main():
 
 # --- Iniciar el juego ---
 if __name__ == "__main__":
-    # Comprobar archivos
-    for ruta in [RUTA_NAVE, RUTA_GAS, RUTA_BALA, RUTA_FONDO, RUTA_EXP,
-                 RUTA_DISPARO, RUTA_EXPLOSION, RUTA_GAMEOVER]:
-        if not os.path.exists(ruta):
-            print("⚠️ Archivo no encontrado:", ruta)
+    print("Ruta actual:", os.getcwd())
     pantalla_inicio()
     main()
