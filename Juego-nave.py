@@ -9,27 +9,46 @@ FPS = 60
 COLOR_FONDO = (10, 10, 30)
 COOLDOWN_DISPARO = 300  # ms entre disparos
 
+# Inicialización de Pygame
+pygame.mixer.pre_init(44100, -16, 2, 512)
 pygame.init()
 pygame.mixer.init()
 
-# --- Rutas ---
-RUTA_IMG = "img"
-RUTA_SND = "snd"
-RUTA_NAVE = os.path.join(RUTA_IMG, "nave.png")
-RUTA_GAS = os.path.join(RUTA_IMG, "gas.png")
-RUTA_BALA = os.path.join(RUTA_IMG, "bala.png")
-RUTA_FONDO = os.path.join(RUTA_IMG, "fondo.png")
-RUTA_EXP = os.path.join(RUTA_IMG, "explosion.png")
+# --- Carpetas (ajusta si tienes carpetas separadas) ---
+CARPETA_IMAGENES = "imagenes"
+CARPETA_SONIDOS = "sonidos"
+
+# --- Rutas de archivos ---
+RUTA_NAVE = os.path.join(CARPETA_IMAGENES, "nave.png")
+RUTA_GAS = os.path.join(CARPETA_IMAGENES, "gas.png")
+RUTA_BALA = os.path.join(CARPETA_IMAGENES, "bala.png")
+RUTA_FONDO = os.path.join(CARPETA_IMAGENES, "fondo.png")
+RUTA_EXP = os.path.join(CARPETA_IMAGENES, "explosion.png")
+
+RUTA_DISPARO = os.path.join(CARPETA_SONIDOS, "disparo.mp3")
+RUTA_EXPLOSION = os.path.join(CARPETA_SONIDOS, "explosion.wav")
+RUTA_GAMEOVER = os.path.join(CARPETA_SONIDOS, "gameover.wav")
+RUTA_MUSICA = os.path.join(CARPETA_SONIDOS, "fondo.mp3")
+
+# --- Funciones para cargar recursos ---
+def cargar_imagen(ruta, tamaño=None):
+    try:
+        img = pygame.image.load(ruta).convert_alpha()
+        if tamaño:
+            img = pygame.transform.scale(img, tamaño)
+        return img
+    except:
+        print(f"⚠️ No se pudo cargar la imagen: {ruta}")
+        return None
+
+def cargar_sonido(ruta):
+    try:
+        return pygame.mixer.Sound(ruta)
+    except:
+        print(f"⚠️ No se pudo cargar el sonido: {ruta}")
+        return None
 
 # --- Cargar imágenes ---
-def cargar_imagen(ruta, tamaño=None):
-    if not os.path.exists(ruta):
-        return None
-    img = pygame.image.load(ruta).convert_alpha()
-    if tamaño:
-        img = pygame.transform.scale(img, tamaño)
-    return img
-
 fondo = cargar_imagen(RUTA_FONDO, (ANCHO, ALTO))
 nave_img = cargar_imagen(RUTA_NAVE, (60, 60))
 bala_img = cargar_imagen(RUTA_BALA, (10, 20))
@@ -37,19 +56,13 @@ gas_img = cargar_imagen(RUTA_GAS, (50, 50))
 exp_img = cargar_imagen(RUTA_EXP, (60, 60))
 
 # --- Cargar sonidos ---
-def cargar_sonido(nombre):
-    ruta = os.path.join(RUTA_SND, nombre)
-    if os.path.exists(ruta):
-        return pygame.mixer.Sound(ruta)
-    return None
+snd_disparo = cargar_sonido(RUTA_DISPARO)
+snd_explosion = cargar_sonido(RUTA_EXPLOSION)
+snd_gameover = cargar_sonido(RUTA_GAMEOVER)
 
-snd_disparo = cargar_sonido("disparo.wav")
-snd_explosion = cargar_sonido("explosion.wav")
-snd_gameover = cargar_sonido("gameover.wav")
-
-# Música de fondo (opcional)
-if os.path.exists(os.path.join(RUTA_SND, "fondo.mp3")):
-    pygame.mixer.music.load(os.path.join(RUTA_SND, "fondo.mp3"))
+# --- Música de fondo ---
+if os.path.exists(RUTA_MUSICA):
+    pygame.mixer.music.load(RUTA_MUSICA)
     pygame.mixer.music.play(-1)
 
 # --- Pantalla ---
@@ -76,7 +89,8 @@ class Nave:
         if ahora - self.ultimo_disparo > COOLDOWN_DISPARO:
             balas.append(Bala(self.x + 27, self.y))
             self.ultimo_disparo = ahora
-            if snd_disparo: snd_disparo.play()
+            if snd_disparo:
+                snd_disparo.play()
 
     def dibujar(self):
         if nave_img:
@@ -131,13 +145,13 @@ class Explosion:
         self.timer -= 1
         return self.timer > 0
 
-# --- Funciones ---
+# --- Funciones auxiliares ---
 def mostrar_texto(texto, tamaño, y, color=(255, 255, 255)):
     fuente = pygame.font.SysFont("arial", tamaño, True)
     render = fuente.render(texto, True, color)
     pantalla.blit(render, (ANCHO//2 - render.get_width()//2, y))
 
-# --- Estados del juego ---
+# --- Pantalla de inicio ---
 def pantalla_inicio():
     esperando = True
     while esperando:
@@ -183,7 +197,7 @@ def main():
                 if dificultad > 15:
                     dificultad -= 0.2  # aumenta dificultad
 
-            # Mover balas
+            # Mover balas y gases
             balas = [b for b in balas if b.mover()]
             gases = [g for g in gases if g.mover()]
             explosiones = [ex for ex in explosiones if ex.dibujar()]
@@ -215,7 +229,7 @@ def main():
             if teclas[pygame.K_RETURN]:
                 return main()
 
-        # Dibujar
+        # Dibujar pantalla
         if fondo:
             pantalla.blit(fondo, (0, 0))
         else:
@@ -236,6 +250,12 @@ def main():
 
         pygame.display.flip()
 
-# --- Iniciar ---
-pantalla_inicio()
-main()
+# --- Iniciar el juego ---
+if __name__ == "__main__":
+    # Comprobar archivos
+    for ruta in [RUTA_NAVE, RUTA_GAS, RUTA_BALA, RUTA_FONDO, RUTA_EXP,
+                 RUTA_DISPARO, RUTA_EXPLOSION, RUTA_GAMEOVER]:
+        if not os.path.exists(ruta):
+            print("⚠️ Archivo no encontrado:", ruta)
+    pantalla_inicio()
+    main()
