@@ -7,173 +7,235 @@ import os
 ANCHO, ALTO = 800, 600
 FPS = 60
 COLOR_FONDO = (10, 10, 30)
+COOLDOWN_DISPARO = 300  # ms entre disparos
 
-# --- Rutas de imágenes (opcional) ---
+pygame.init()
+pygame.mixer.init()
+
+# --- Rutas ---
 RUTA_IMG = "img"
+RUTA_SND = "snd"
 RUTA_NAVE = os.path.join(RUTA_IMG, "nave.png")
 RUTA_GAS = os.path.join(RUTA_IMG, "gas.png")
 RUTA_BALA = os.path.join(RUTA_IMG, "bala.png")
 RUTA_FONDO = os.path.join(RUTA_IMG, "fondo.png")
+RUTA_EXP = os.path.join(RUTA_IMG, "explosion.png")
 
-# --- Función para cargar imágenes ---
+# --- Cargar imágenes ---
 def cargar_imagen(ruta, tamaño=None):
-    try:
-        if not os.path.exists(ruta):
-            return None
-        img = pygame.image.load(ruta).convert_alpha()
-        if tamaño:
-            img = pygame.transform.scale(img, tamaño)
-        return img
-    except Exception:
+    if not os.path.exists(ruta):
         return None
+    img = pygame.image.load(ruta).convert_alpha()
+    if tamaño:
+        img = pygame.transform.scale(img, tamaño)
+    return img
 
-# --- Inicialización ---
-pygame.init()
-pantalla = pygame.display.set_mode((ANCHO, ALTO))
-pygame.display.set_caption("🚀 Nave contra el Monóxido de Carbono")
-clock = pygame.time.Clock()
-
-# --- Cargar imágenes (si existen) ---
 fondo = cargar_imagen(RUTA_FONDO, (ANCHO, ALTO))
 nave_img = cargar_imagen(RUTA_NAVE, (60, 60))
 bala_img = cargar_imagen(RUTA_BALA, (10, 20))
 gas_img = cargar_imagen(RUTA_GAS, (50, 50))
+exp_img = cargar_imagen(RUTA_EXP, (60, 60))
 
-# --- Variables del juego ---
-nave_x = ANCHO // 2 - 30
-nave_y = ALTO - 80
-vel_nave = 7
+# --- Cargar sonidos ---
+def cargar_sonido(nombre):
+    ruta = os.path.join(RUTA_SND, nombre)
+    if os.path.exists(ruta):
+        return pygame.mixer.Sound(ruta)
+    return None
 
-balas = []
-vel_bala = -10
+snd_disparo = cargar_sonido("disparo.wav")
+snd_explosion = cargar_sonido("explosion.wav")
+snd_gameover = cargar_sonido("gameover.wav")
 
-gases = []
-vel_gas = 4
-spawn_timer = 0
+# Música de fondo (opcional)
+if os.path.exists(os.path.join(RUTA_SND, "fondo.mp3")):
+    pygame.mixer.music.load(os.path.join(RUTA_SND, "fondo.mp3"))
+    pygame.mixer.music.play(-1)
 
-vidas = 3
-puntaje = 0
-game_over = False
+# --- Pantalla ---
+pantalla = pygame.display.set_mode((ANCHO, ALTO))
+pygame.display.set_caption("🚀 Nave contra el Monóxido de Carbono")
+clock = pygame.time.Clock()
 
-# --- Función mostrar ---
-def mostrar():
-    if fondo:
-        pantalla.blit(fondo, (0, 0))
-    else:
-        pantalla.fill(COLOR_FONDO)
+# --- Clases ---
+class Nave:
+    def __init__(self):
+        self.x = ANCHO // 2 - 30
+        self.y = ALTO - 80
+        self.vel = 7
+        self.ultimo_disparo = 0
 
-    # Dibujar nave
-    if nave_img:
-        pantalla.blit(nave_img, (nave_x, nave_y))
-    else:
-        pygame.draw.polygon(pantalla, (0, 200, 255),
-                            [(nave_x+30, nave_y), (nave_x, nave_y+60), (nave_x+60, nave_y+60)])
+    def mover(self, teclas):
+        if teclas[pygame.K_LEFT] and self.x > 0:
+            self.x -= self.vel
+        if teclas[pygame.K_RIGHT] and self.x < ANCHO - 60:
+            self.x += self.vel
 
-    # Dibujar balas
-    for bx, by in balas:
+    def disparar(self, balas):
+        ahora = pygame.time.get_ticks()
+        if ahora - self.ultimo_disparo > COOLDOWN_DISPARO:
+            balas.append(Bala(self.x + 27, self.y))
+            self.ultimo_disparo = ahora
+            if snd_disparo: snd_disparo.play()
+
+    def dibujar(self):
+        if nave_img:
+            pantalla.blit(nave_img, (self.x, self.y))
+        else:
+            pygame.draw.polygon(pantalla, (0, 200, 255),
+                                [(self.x+30, self.y), (self.x, self.y+60), (self.x+60, self.y+60)])
+
+class Bala:
+    def __init__(self, x, y):
+        self.x = x
+        self.y = y
+        self.vel = -10
+
+    def mover(self):
+        self.y += self.vel
+        return self.y > -20
+
+    def dibujar(self):
         if bala_img:
-            pantalla.blit(bala_img, (bx, by))
+            pantalla.blit(bala_img, (self.x, self.y))
         else:
-            pygame.draw.rect(pantalla, (255, 255, 0), (bx, by, 5, 15))
+            pygame.draw.rect(pantalla, (255, 255, 0), (self.x, self.y, 5, 15))
 
-    # Dibujar gases
-    for gx, gy in gases:
+class Gas:
+    def __init__(self):
+        self.x = random.randint(0, ANCHO - 50)
+        self.y = -60
+        self.vel = random.randint(3, 6)
+
+    def mover(self):
+        self.y += self.vel
+        return self.y < ALTO + 50
+
+    def dibujar(self):
         if gas_img:
-            pantalla.blit(gas_img, (gx, gy))
+            pantalla.blit(gas_img, (self.x, self.y))
         else:
-            pygame.draw.circle(pantalla, (200, 80, 80), (gx+25, gy+25), 25)
-            pygame.draw.circle(pantalla, (240, 100, 100), (gx+15, gy+15), 20)
+            pygame.draw.circle(pantalla, (200, 80, 80), (self.x+25, self.y+25), 25)
 
-    # HUD
-    fuente = pygame.font.SysFont("arial", 24)
-    texto = fuente.render(f"Vidas: {vidas}   Puntos: {puntaje}", True, (255, 255, 255))
-    pantalla.blit(texto, (10, 10))
+class Explosion:
+    def __init__(self, x, y):
+        self.x = x
+        self.y = y
+        self.timer = 15
 
-    if game_over:
-        fuente2 = pygame.font.SysFont("arial", 40)
-        msg = "¡GAME OVER! Presioná ENTER para reiniciar."
-        texto2 = fuente2.render(msg, True, (255, 255, 255))
-        pantalla.blit(texto2, (ANCHO//2 - texto2.get_width()//2, ALTO//2 - 20))
+    def dibujar(self):
+        if exp_img:
+            pantalla.blit(exp_img, (self.x, self.y))
+        else:
+            pygame.draw.circle(pantalla, (255, 150, 0), (self.x+25, self.y+25), 30)
+        self.timer -= 1
+        return self.timer > 0
 
-# --- Bucle principal ---
-ejecutando = True
-while ejecutando:
-    clock.tick(FPS)
+# --- Funciones ---
+def mostrar_texto(texto, tamaño, y, color=(255, 255, 255)):
+    fuente = pygame.font.SysFont("arial", tamaño, True)
+    render = fuente.render(texto, True, color)
+    pantalla.blit(render, (ANCHO//2 - render.get_width()//2, y))
 
-    for event in pygame.event.get():
-        if event.type == pygame.QUIT:
-            ejecutando = False
+# --- Estados del juego ---
+def pantalla_inicio():
+    esperando = True
+    while esperando:
+        pantalla.fill(COLOR_FONDO)
+        mostrar_texto("🚀 Nave contra el Monóxido de Carbono 🚀", 40, 180)
+        mostrar_texto("Presiona ENTER para comenzar", 28, 300)
+        mostrar_texto("← → para moverte, ESPACIO para disparar", 22, 380)
+        pygame.display.flip()
+        for e in pygame.event.get():
+            if e.type == pygame.QUIT:
+                pygame.quit(); sys.exit()
+            if e.type == pygame.KEYDOWN and e.key == pygame.K_RETURN:
+                esperando = False
 
-    teclas = pygame.key.get_pressed()
+# --- Juego principal ---
+def main():
+    nave = Nave()
+    balas, gases, explosiones = [], [], []
+    vidas = 3
+    puntaje = 0
+    spawn_timer = 0
+    dificultad = 40
+    game_over = False
 
-    if not game_over:
-        # Movimiento de la nave
-        if teclas[pygame.K_LEFT] and nave_x > 0:
-            nave_x -= vel_nave
-        if teclas[pygame.K_RIGHT] and nave_x < ANCHO - 60:
-            nave_x += vel_nave
+    while True:
+        clock.tick(FPS)
+        for e in pygame.event.get():
+            if e.type == pygame.QUIT:
+                pygame.quit(); sys.exit()
 
-        # Disparo
-        if teclas[pygame.K_SPACE]:
-            if len(balas) < 5:  # limitar cantidad de balas
-                balas.append([nave_x + 27, nave_y])
+        teclas = pygame.key.get_pressed()
 
-        # Mover balas
-        nuevas_balas = []
-        for bx, by in balas:
-            by += vel_bala
-            if by > 0:
-                nuevas_balas.append([bx, by])
-        balas = nuevas_balas
+        if not game_over:
+            nave.mover(teclas)
+            if teclas[pygame.K_SPACE]:
+                nave.disparar(balas)
 
-        # Generar gases cada cierto tiempo
-        spawn_timer += 1
-        if spawn_timer > 40:
-            gases.append([random.randint(0, ANCHO - 50), -50])
-            spawn_timer = 0
+            # Spawnear gases
+            spawn_timer += 1
+            if spawn_timer > dificultad:
+                gases.append(Gas())
+                spawn_timer = 0
+                if dificultad > 15:
+                    dificultad -= 0.2  # aumenta dificultad
 
-        # Mover gases
-        nuevas_gases = []
-        for gx, gy in gases:
-            gy += vel_gas
-            if gy < ALTO:
-                nuevas_gases.append([gx, gy])
-            else:
-                vidas -= 1
-            # Colisión con nave
-            nave_rect = pygame.Rect(nave_x, nave_y, 60, 60)
-            gas_rect = pygame.Rect(gx, gy, 50, 50)
-            if nave_rect.colliderect(gas_rect):
-                vidas -= 1
-                continue
-            # Colisión con balas
-            golpeado = False
-            for b in balas:
-                bala_rect = pygame.Rect(b[0], b[1], 5, 15)
-                if bala_rect.colliderect(gas_rect):
-                    puntaje += 10
-                    golpeado = True
-                    break
-            if not golpeado:
-                nuevas_gases.append([gx, gy])
-        gases = nuevas_gases
+            # Mover balas
+            balas = [b for b in balas if b.mover()]
+            gases = [g for g in gases if g.mover()]
+            explosiones = [ex for ex in explosiones if ex.dibujar()]
 
-        # Fin del juego
-        if vidas <= 0:
-            game_over = True
+            # Colisiones
+            nave_rect = pygame.Rect(nave.x, nave.y, 60, 60)
+            for g in gases[:]:
+                gas_rect = pygame.Rect(g.x, g.y, 50, 50)
+                if nave_rect.colliderect(gas_rect):
+                    vidas -= 1
+                    gases.remove(g)
+                    explosiones.append(Explosion(g.x, g.y))
+                    if snd_explosion: snd_explosion.play()
+                    if vidas <= 0:
+                        game_over = True
+                        if snd_gameover: snd_gameover.play()
+                        break
+                for b in balas[:]:
+                    bala_rect = pygame.Rect(b.x, b.y, 10, 20)
+                    if bala_rect.colliderect(gas_rect):
+                        puntaje += 10
+                        balas.remove(b)
+                        gases.remove(g)
+                        explosiones.append(Explosion(g.x, g.y))
+                        if snd_explosion: snd_explosion.play()
+                        break
 
-    else:
-        # Reiniciar juego con Enter
-        if teclas[pygame.K_RETURN]:
-            vidas = 3
-            puntaje = 0
-            gases = []
-            balas = []
-            nave_x = ANCHO // 2 - 30
-            game_over = False
+        else:
+            if teclas[pygame.K_RETURN]:
+                return main()
 
-    mostrar()
-    pygame.display.flip()
+        # Dibujar
+        if fondo:
+            pantalla.blit(fondo, (0, 0))
+        else:
+            pantalla.fill(COLOR_FONDO)
 
-pygame.quit()
-sys.exit()
+        nave.dibujar()
+        for b in balas: b.dibujar()
+        for g in gases: g.dibujar()
+        for ex in explosiones: ex.dibujar()
+
+        fuente = pygame.font.SysFont("arial", 24)
+        texto = fuente.render(f"Vidas: {vidas}  Puntos: {puntaje}", True, (255, 255, 255))
+        pantalla.blit(texto, (10, 10))
+
+        if game_over:
+            mostrar_texto("💀 GAME OVER 💀", 50, 250, (255, 100, 100))
+            mostrar_texto("Presiona ENTER para reiniciar", 28, 320)
+
+        pygame.display.flip()
+
+# --- Iniciar ---
+pantalla_inicio()
+main()
